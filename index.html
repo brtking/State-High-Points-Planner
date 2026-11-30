@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#F2F5F4">
+  <title>State High Points Planner</title>
+  <meta name="claude:viewport-fit-sides" content="cover">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<style>
+/* Layout concept: a survey-sheet planner. One ridge-line chart of all 50 summits up top, then three tabs: ranked peaks, OKC circuits, gear. */
+:root {
+  --bg: #F2F5F4;
+  --surface: #FFFFFF;
+  --ink: #13201D;
+  --muted: #55645F;
+  --line: #D3DBD8;
+  --accent: #0A6C66;
+  --accent-ink: #FFFFFF;
+  --soft: #E4ECE9;
+  --t1: #BFE3DC;
+  --t2: #7FC2B7;
+  --t3: #2F8F86;
+  --t4: #0B4F4B;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0D1513; --surface: #15201D; --ink: #E6EEEB; --muted: #9AABA5; --line: #2A3935;
+    --accent: #5FCDC2; --accent-ink: #06201D; --soft: #1D2B27;
+    --t1: #2B5A54; --t2: #3E8379; --t3: #62B5AA; --t4: #A6F2E6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0D1513; --surface: #15201D; --ink: #E6EEEB; --muted: #9AABA5; --line: #2A3935;
+  --accent: #5FCDC2; --accent-ink: #06201D; --soft: #1D2B27;
+  --t1: #2B5A54; --t2: #3E8379; --t3: #62B5AA; --t4: #A6F2E6;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+p { margin: 0; }
+.eyebrow { font-family: var(--font-data); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.mono { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+
+header.top { padding-block: 2.25rem 1.5rem; display: grid; gap: 1.1rem; }
+header.top .lede { color: var(--muted); max-width: 62ch; font-size: 1.02rem; }
+.stats { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; }
+.stat { display: flex; flex-direction: column; min-width: 0; }
+.stat b { font-family: var(--font-display); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8rem; color: var(--muted); }
+
+.ridge { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 0.9rem 1rem 0.7rem; }
+.ridge svg { display: block; width: 100%; height: auto; max-height: 150px; }
+.ridge .b1 { fill: var(--t1); } .ridge .b2 { fill: var(--t2); } .ridge .b3 { fill: var(--t3); } .ridge .b4 { fill: var(--t4); }
+.ridge .base { stroke: var(--line); stroke-width: 1; }
+.ridge-cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; margin-top: 0.5rem; font-size: 0.78rem; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.legend span, .tier { display: inline-flex; align-items: center; gap: 0.4rem; }
+.sw { width: 0.8rem; height: 0.8rem; border-radius: 2px; display: inline-block; flex: none; border: 1px solid var(--line); }
+.sw.t1 { background: var(--t1); } .sw.t2 { background: var(--t2); } .sw.t3 { background: var(--t3); } .sw.t4 { background: var(--t4); }
+
+nav.tabs {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+}
+nav.tabs .wrap { display: flex; gap: 0.25rem; overflow-x: auto; }
+nav.tabs a {
+  font-family: var(--font-display); font-weight: 500; font-size: 0.98rem; color: var(--muted);
+  text-decoration: none; padding: 0.85rem 0.9rem; border-bottom: 3px solid transparent; white-space: nowrap;
+}
+nav.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+nav.tabs a:hover { color: var(--ink); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+main { padding-block: 1.75rem 4rem; }
+.panel { display: grid; gap: 1.5rem; }
+.panel-head { display: grid; gap: 0.35rem; }
+.panel-head p { color: var(--muted); max-width: 66ch; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.controls input[type="search"], .controls select {
+  font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 0.5rem 0.65rem; min-width: 0;
+}
+.controls input[type="search"] { flex: 1 1 180px; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.chip {
+  font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+ol.peaks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.peak {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 0.75rem 0.9rem;
+  display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; gap: 0.15rem 0.8rem; align-items: baseline;
+}
+.peak .rank { font-family: var(--font-data); font-size: 0.95rem; color: var(--muted); text-align: right; }
+.peak .pname { min-width: 0; }
+.peak .pname b { font-family: var(--font-display); font-size: 1.05rem; }
+.peak .pname .st { color: var(--muted); margin-left: 0.5rem; font-size: 0.9rem; }
+.peak .elev { font-family: var(--font-data); font-variant-numeric: tabular-nums; font-size: 0.95rem; text-align: right; }
+.peak .meta { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; color: var(--muted); font-size: 0.85rem; }
+.peak .bar { grid-column: 2 / 4; height: 4px; background: var(--soft); border-radius: 2px; overflow: hidden; margin-top: 0.3rem; }
+.peak .bar span { display: block; height: 100%; border-radius: 2px; }
+.peak .bar .t1 { background: var(--t1); } .peak .bar .t2 { background: var(--t2); } .peak .bar .t3 { background: var(--t3); } .peak .bar .t4 { background: var(--t4); }
+.empty { color: var(--muted); padding: 1.5rem 0; }
+.count { color: var(--muted); font-size: 0.85rem; }
+
+.circuit { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1.1rem 1.1rem 1rem; display: grid; gap: 0.8rem; }
+.circuit header { display: grid; gap: 0.3rem; }
+.circuit .ctitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; }
+.circuit .cnum { font-family: var(--font-data); color: var(--accent); font-weight: 500; }
+.circuit .facts { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; font-size: 0.85rem; color: var(--muted); }
+.circuit .facts b { color: var(--ink); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.5rem 0.7rem 0.5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-data); font-weight: 500; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+td.leg { font-family: var(--font-data); font-size: 0.82rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.stop { font-family: var(--font-data); color: var(--muted); white-space: nowrap; }
+.circuit .foot { color: var(--muted); font-size: 0.9rem; max-width: 70ch; }
+.caveat { font-size: 0.85rem; color: var(--muted); max-width: 72ch; }
+
+.gear-block { display: grid; gap: 0.7rem; }
+.gear-block + .gear-block { margin-top: 0.5rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.1rem; display: grid; gap: 0.7rem; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.cols > * { min-width: 0; }
+ul.plain { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+ul.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+ul.checks label { display: flex; gap: 0.6rem; align-items: flex-start; cursor: pointer; }
+ul.checks input { margin-top: 0.3rem; accent-color: var(--accent); flex: none; }
+ul.checks input:checked + span { color: var(--muted); text-decoration: line-through; }
+.reset { font: inherit; font-size: 0.82rem; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; justify-self: start; text-decoration: underline; }
+.tag { font-family: var(--font-data); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+footer.page { border-top: 1px solid var(--line); padding-block: 1.25rem 2.5rem; color: var(--muted); font-size: 0.85rem; }
+
+@media (max-width: 520px) {
+  .peak { grid-template-columns: 1.8rem minmax(0, 1fr) auto; gap: 0.15rem 0.55rem; }
+  .peak .pname .st { display: block; margin-left: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .peak .bar span { transition: width 0.3s ease; }
+}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <span class="eyebrow">50 state high points · starting from Oklahoma City</span>
+    <h1>State High Points Planner</h1>
+    <p class="lede">Every state's highest peak ranked from easiest to hardest, ten road-trip circuits from OKC (flying only to Hawaii and Alaska), and the gear to carry for each tier.</p>
+    <div class="stats">
+      <div class="stat"><b>50</b><span>summits</span></div>
+      <div class="stat"><b class="mono">345 → 20,310 ft</b><span>Britton Hill to Denali</span></div>
+      <div class="stat"><b>10</b><span>circuits</span></div>
+      <div class="stat"><b>4</b><span>difficulty tiers</span></div>
+      <div class="stat"><b id="cpp-status">C++</b><span>WebAssembly core</span></div>
+    </div>
+    <figure class="ridge" style="margin:0">
+      <svg id="ridge" viewBox="0 0 1000 120" role="img" aria-label="Bar chart of the 50 summits in difficulty order, bar height showing elevation"></svg>
+      <figcaption class="ridge-cap">
+        <span>Each bar is one summit, easiest on the left to hardest on the right; height is elevation.</span>
+        <span class="legend"><span><i class="sw t1"></i>Tier 1</span><span><i class="sw t2"></i>Tier 2</span><span><i class="sw t3"></i>Tier 3</span><span><i class="sw t4"></i>Tier 4</span></span>
+      </figcaption>
+    </figure>
+  </header>
+</div>
+
+<nav class="tabs" aria-label="Sections">
+  <div class="wrap">
+    <a href="#peaks" data-tab="peaks">Ranked peaks</a>
+    <a href="#circuits" data-tab="circuits">Circuits from OKC</a>
+    <a href="#gear" data-tab="gear">Gear list</a>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section id="peaks" class="panel" hidden>
+    <div class="panel-head">
+      <h2>Peaks, easiest first</h2>
+      <p>Difficulty is a judgment call: drive-ups first, then short walks, then strenuous day hikes, then technical climbs. Elevations are in feet.</p>
+    </div>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Search a peak or state" aria-label="Search a peak or state">
+      <select id="sort" aria-label="Sort peaks">
+        <option value="rank">Sort: difficulty</option>
+        <option value="elev-desc">Sort: highest first</option>
+        <option value="elev-asc">Sort: lowest first</option>
+        <option value="state">Sort: state A to Z</option>
+      </select>
+    </div>
+    <div class="chips" id="tierchips" role="group" aria-label="Filter by tier">
+      <button class="chip" data-tier="all" aria-pressed="true">All 50</button>
+      <button class="chip" data-tier="1" aria-pressed="false">Tier 1 · drive-ups and walks</button>
+      <button class="chip" data-tier="2" aria-pressed="false">Tier 2 · short hikes</button>
+      <button class="chip" data-tier="3" aria-pressed="false">Tier 3 · strenuous days</button>
+      <button class="chip" data-tier="4" aria-pressed="false">Tier 4 · technical</button>
+    </div>
+    <div class="count" id="count" aria-live="polite"></div>
+    <ol class="peaks" id="peaklist"></ol>
+  </section>
+
+  <section id="circuits" class="panel" hidden>
+    <div class="panel-head">
+      <h2>Ten circuits from Oklahoma City</h2>
+      <p>Sections are ordered by the average difficulty rank of their peaks. Every circuit is a drive that starts and ends in OKC, except Hawaii and Alaska, which need flights.</p>
+    </div>
+    <div id="circuitlist" class="panel"></div>
+    <p class="caveat">Mileage and drive times are approximate road estimates, so check them in a maps app. Confirm road closures, permits, and access rules with each peak's managing agency before you go.</p>
+  </section>
+
+  <section id="gear" class="panel" hidden>
+    <div class="panel-head">
+      <h2>Gear list</h2>
+      <p>Carry the core kit on every peak, then add the layer for your peak's tier. Ticks you make on this page stay in this browser only.</p>
+    </div>
+    <div id="gearbody" class="panel"></div>
+  </section>
+</main>
+
+<div class="wrap"><footer class="page">Distances, permits, and gear specs are approximate. Treat them as a starting point and verify against the managing agency or a current route guide.</footer></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var TIERS = { 1: "Tier 1", 2: "Tier 2", 3: "Tier 3", 4: "Tier 4" };
+  var cppCore = null;
+
+  /* name, state, elevation ft, tier, circuit, note */
+  var PEAKS = [
+    ["Britton Hill", "Florida", 345, 1, 1, "Roadside park; walk a few steps"],
+    ["Ebright Azimuth", "Delaware", 448, 1, 5, "Marker in a residential area"],
+    ["Hoosier Hill", "Indiana", 1257, 1, 2, "Roadside marker in farmland"],
+    ["Campbell Hill", "Ohio", 1549, 1, 2, "Drive-up at a former air station"],
+    ["Charles Mound", "Illinois", 1235, 1, 2, "Private land with limited access days"],
+    ["Hawkeye Point", "Iowa", 1670, 1, 2, "Farm-field pull-off near Sibley"],
+    ["Mount Sunflower", "Kansas", 4039, 1, 3, "Drive-up on ranch land"],
+    ["Panorama Point", "Nebraska", 5424, 1, 3, "Short walk to the marker"],
+    ["Woodall Mountain", "Mississippi", 806, 1, 1, "Roadside summit near Iuka"],
+    ["Cheaha Mountain", "Alabama", 2413, 1, 1, "Drive-up with a short stroll to the tower"],
+    ["Mount Magazine", "Arkansas", 2753, 1, 1, "Drive to the summit; lodge and overlook"],
+    ["High Point", "New Jersey", 1803, 1, 5, "Drive-up with an obelisk"],
+    ["Black Mountain", "Kentucky", 4145, 1, 4, "Drive most of the way to the top"],
+    ["Mount Greylock", "Massachusetts", 3491, 1, 5, "Drive-up with a war memorial tower"],
+    ["Mount Washington", "New Hampshire", 6288, 1, 5, "Drivable, but severe weather in any month"],
+    ["Brasstown Bald", "Georgia", 4784, 1, 4, "Paved road, then a short steep walk to the tower"],
+    ["Mount Mitchell", "North Carolina", 6684, 1, 4, "Drive-up via the Blue Ridge Parkway"],
+    ["Clingmans Dome", "Tennessee", 6643, 1, 4, "Paved path of about 1 mi to the tower"],
+    ["Spruce Knob", "West Virginia", 4863, 1, 4, "Drive-up with a short walk to the tower"],
+    ["Backbone Mountain", "Maryland", 3360, 1, 4, "Short walk; the true summit is across the WV line"],
+    ["Mount Davis", "Pennsylvania", 3213, 1, 4, "Drive-up with an observation tower"],
+    ["Sassafras Mountain", "South Carolina", 3553, 1, 4, "Short walk to an observation tower"],
+    ["Timms Hill", "Wisconsin", 1951, 1, 2, "Short walk to a small tower"],
+    ["Mount Arvon", "Michigan", 1979, 1, 2, "Gravel forest roads, then a short walk"],
+    ["Taum Sauk Mountain", "Missouri", 1772, 1, 2, "Short walk near Ozark waterfalls"],
+    ["Jerimoth Hill", "Rhode Island", 812, 1, 5, "Short walk; private land with limited access days"],
+    ["Driskill Mountain", "Louisiana", 535, 2, 1, "Short walk through pasture and woods"],
+    ["White Butte", "North Dakota", 3506, 2, 3, "About 3 mi round trip on a grassy trail"],
+    ["Eagle Mountain", "Minnesota", 2301, 2, 2, "About 3.5 mi each way on a forest trail"],
+    ["Black Elk Peak", "South Dakota", 7242, 2, 3, "About 7 mi round trip; stone tower"],
+    ["Black Mesa", "Oklahoma", 4973, 2, 7, "About 8.5 mi round trip; hot and exposed"],
+    ["Mount Mansfield", "Vermont", 4393, 2, 5, "Roughly 5 to 7 mi round trip"],
+    ["Mount Frissell", "Connecticut", 2380, 2, 5, "About 4 mi round trip; the summit itself is in Massachusetts"],
+    ["Mount Rogers", "Virginia", 5729, 2, 4, "About 8 to 10 mi round trip; no view from the top"],
+    ["Mauna Kea", "Hawaii", 13796, 2, 6, "Summit road; the altitude is the challenge"],
+    ["Mount Marcy", "New York", 5344, 3, 5, "About 15 mi round trip; a very long day"],
+    ["Katahdin", "Maine", 5269, 3, 5, "About 10 mi round trip; steep rock scrambling"],
+    ["Guadalupe Peak", "Texas", 8751, 3, 7, "About 8.5 mi round trip; windy, no water"],
+    ["Humphreys Peak", "Arizona", 12633, 3, 7, "About 10 to 11 mi round trip"],
+    ["Wheeler Peak", "New Mexico", 13161, 3, 7, "About 8 mi round trip above 13,000 ft"],
+    ["Mount Elbert", "Colorado", 14440, 3, 7, "About 9 mi round trip"],
+    ["Kings Peak", "Utah", 13534, 3, 7, "About 28 to 30 mi; usually an overnight"],
+    ["Boundary Peak", "Nevada", 13140, 3, 8, "About 5 to 9 mi; steep loose scree"],
+    ["Mount Whitney", "California", 14505, 3, 8, "About 22 mi round trip; permit required"],
+    ["Borah Peak", "Idaho", 12662, 4, 9, "Class 3 scramble with rockfall risk"],
+    ["Granite Peak", "Montana", 12807, 4, 9, "Exposed climbing; long approach"],
+    ["Mount Hood", "Oregon", 11249, 4, 8, "Glaciated; ropes and crampons"],
+    ["Gannett Peak", "Wyoming", 13804, 4, 9, "Remote; glacier travel; multi-day"],
+    ["Mount Rainier", "Washington", 14411, 4, 8, "Heavily glaciated; guide advised"],
+    ["Denali", "Alaska", 20310, 4, 10, "Multi-week expedition"]
+  ].map(function (p, i) {
+    return { rank: i + 1, name: p[0], state: p[1], elev: p[2], tier: p[3], circuit: p[4], note: p[5] };
+  });
+
+  var CIRCUITS = [
+    {
+      name: "Deep South loop", avg: "11.6", n: 5, trip: "Drive, about 2,000 mi, 6 to 8 days", months: "Nov to Apr",
+      lead: "The easiest start: five peaks that are drive-ups or very short walks.",
+      stops: [
+        ["Start", "Oklahoma City", "", "Loop starts and ends here"],
+        ["1", "Mount Magazine, AR (11)", "230 mi, 4 hr", "Drive to the summit; lodge and overlook"],
+        ["2", "Woodall Mountain, MS (9)", "365 mi, 5.5 hr", "Roadside summit near Iuka"],
+        ["3", "Cheaha Mountain, AL (10)", "200 mi, 3.5 hr", "Drive-up with a short stroll to the tower"],
+        ["4", "Britton Hill, FL (1)", "220 mi, 3.5 hr", "Lowest high point; park and walk a few steps"],
+        ["5", "Driskill Mountain, LA (27)", "480 mi, 8 hr", "Short walk through a pasture and woods; a good place to break the long leg"],
+        ["Finish", "Oklahoma City", "480 mi, 7.5 hr", "Via Shreveport and Dallas"]
+      ],
+      foot: "Go in the cool months, since summer heat and humidity make even short walks unpleasant. Gear: the core kit, bug repellent, and a rain shell."
+    },
+    {
+      name: "Midwest and Great Lakes loop", avg: "14.9", n: 8, trip: "Drive, about 3,400 mi, 12 to 14 days", months: "May to Oct",
+      lead: "Eight mostly drive-up peaks make this the biggest easy section, so splitting it into two trips is practical.",
+      stops: [
+        ["Start", "Oklahoma City", "", "Loop starts and ends here"],
+        ["1", "Hawkeye Point, IA (6)", "690 mi, 10.5 hr", "Farm-field high point near Sibley; park at the pull-off"],
+        ["2", "Eagle Mountain, MN (29)", "470 mi, 8 hr", "About 3.5 mi each way on a forest trail"],
+        ["3", "Mount Arvon, MI (24)", "340 mi, 6.5 hr", "Gravel forest roads, then a short walk; slow in wet or snowy weather"],
+        ["4", "Timms Hill, WI (23)", "230 mi, 4.5 hr", "Short walk, with a small tower at the top"],
+        ["5", "Charles Mound, IL (5)", "290 mi, 4.5 hr", "Private land with limited access days; confirm before you go"],
+        ["6", "Campbell Hill, OH (4)", "430 mi, 6.5 hr", "Drive-up at a former air station"],
+        ["7", "Hoosier Hill, IN (3)", "100 mi, 2 hr", "Roadside marker in farmland"],
+        ["8", "Taum Sauk Mountain, MO (25)", "400 mi, 6.5 hr", "Short walk, near Ozark waterfalls"],
+        ["Finish", "Oklahoma City", "450 mi, 7 hr", "Via Springfield and Tulsa"]
+      ],
+      foot: "Split point: do the Upper Midwest (Iowa, Minnesota, Michigan, Wisconsin) first, then return later for Illinois, Ohio, Indiana, and Missouri. Gravel roads and trails in Michigan and Minnesota can hold snow or mud in cold months. Gear: the core kit, bug repellent, and a rain shell."
+    },
+    {
+      name: "Northern Plains and Black Hills loop", avg: "18.3", n: 4, trip: "Drive, about 2,100 mi, 7 to 9 days", months: "May to Sep",
+      lead: "Four peaks across the high plains, with one real hike at Black Elk Peak.",
+      stops: [
+        ["Start", "Oklahoma City", "", "Loop starts and ends here"],
+        ["1", "Mount Sunflower, KS (7)", "400 mi, 6.5 hr", "Drive-up on ranch land with a small marker"],
+        ["2", "Panorama Point, NE (8)", "250 mi, 4 hr", "Short walk to the marker"],
+        ["3", "Black Elk Peak, SD (30)", "270 mi, 4.5 hr", "About 7 mi round trip from Sylvan Lake; stone tower at the top"],
+        ["4", "White Butte, ND (28)", "240 mi, 4 hr", "About 3 mi round trip on a grassy trail"],
+        ["Finish", "Oklahoma City", "920 mi, 14 hr", "Longest leg; consider flying home from Rapid City instead"]
+      ],
+      foot: "Book lodging early in the Black Hills in summer. Wind and lightning are the main hazards on open prairie. Gear: the core kit, sun protection, and extra water."
+    },
+    {
+      name: "Southern Appalachians and Mid-Atlantic", avg: "20.0", n: 9, trip: "Drive, about 3,150 mi, 11 to 13 days", months: "Apr to Oct",
+      lead: "Nine peaks in one loop through the mountains, driven from OKC with no flights.",
+      stops: [
+        ["Start", "Oklahoma City", "", "Head east via Memphis and Birmingham"],
+        ["1", "Brasstown Bald, GA (16)", "950 mi, 14 hr", "Paved road to a lot, then a short steep walk or shuttle to the tower"],
+        ["2", "Sassafras Mountain, SC (22)", "85 mi, 2 hr", "Short walk to an observation tower"],
+        ["3", "Clingmans Dome, TN (18)", "130 mi, 3 hr", "Paved path of about 1 mi to the tower; road closed in winter"],
+        ["4", "Mount Mitchell, NC (17)", "120 mi, 3 hr", "Drive-up via the Blue Ridge Parkway, then a short walk"],
+        ["5", "Black Mountain, KY (13)", "160 mi, 3.5 hr", "Drive most of the way to the top"],
+        ["6", "Mount Rogers, VA (34)", "140 mi, 3.5 hr", "About 8 to 10 mi round trip through spruce forest; no view from the top"],
+        ["7", "Spruce Knob, WV (19)", "250 mi, 5 hr", "Drive-up with a short walk to the tower"],
+        ["8", "Backbone Mountain, MD (20)", "120 mi, 3 hr", "Short walk, with the true summit just over the West Virginia line"],
+        ["9", "Mount Davis, PA (21)", "45 mi, 1 hr", "Drive-up with an observation tower"],
+        ["Finish", "Oklahoma City", "1,150 mi, 17 hr", "Via Columbus, Indianapolis, and St. Louis; or continue to the Northeast circuit"]
+      ],
+      foot: "Spring and fall are best for views and mild weather. To save about 2,000 miles overall, drive from Mount Davis straight into the Northeast circuit, since Wilmington, DE is about 270 mi (4.5 hr) away. Gear: the core kit, rain shell, and trekking poles for Mount Rogers."
+    },
+    {
+      name: "Northeast and New England", avg: "23.0", n: 9, trip: "Drive, about 4,300 mi, 14 to 16 days", months: "Jun to Sep",
+      lead: "Nine peaks in one loop, mixing easy stops with two serious hikes at Marcy and Katahdin.",
+      stops: [
+        ["Start", "Oklahoma City", "", "Head east via St. Louis, Indianapolis, Columbus, and Pittsburgh"],
+        ["1", "Ebright Azimuth, DE (2)", "1,350 mi, 20 hr", "Roadside marker in a residential area; from the Appalachian circuit it is only 270 mi"],
+        ["2", "High Point, NJ (12)", "170 mi, 3 hr", "Drive-up with an obelisk"],
+        ["3", "Jerimoth Hill, RI (26)", "200 mi, 3.5 hr", "Short walk on private land with limited access days; confirm before you go"],
+        ["4", "Mount Frissell, CT (33)", "100 mi, 2 hr", "About 4 mi round trip; the summit itself is in Massachusetts"],
+        ["5", "Mount Greylock, MA (14)", "55 mi, 1.5 hr", "Drive-up with a war memorial tower; road closed in winter"],
+        ["6", "Mount Marcy, NY (36)", "175 mi, 3.5 hr", "About 15 mi round trip; plan a very long day or an overnight"],
+        ["7", "Mount Mansfield, VT (32)", "130 mi, 3 hr", "Roughly 5 to 7 mi round trip; the Lake Champlain ferry saves time"],
+        ["8", "Mount Washington, NH (15)", "150 mi, 3 hr", "Drive the auto road or hike; severe weather in any month"],
+        ["9", "Katahdin, ME (37)", "250 mi, 5 hr", "About 10 mi round trip; Baxter State Park parking reservations help"],
+        ["Finish", "Oklahoma City", "1,750 mi, 27 hr", "Longest leg; split it over 2 to 3 days"]
+      ],
+      foot: "The Marcy and Katahdin days are the hardest of the section, so leave a buffer day for each in case of weather. Go in summer or early fall, since Katahdin and Greylock close or turn wintry in the cold months. Gear: the core kit, full layers, rain shell, and trekking poles."
+    },
+    {
+      name: "Hawaii", avg: "35.0", n: 1, trip: "Fly, 3 to 4 days", months: "Year-round",
+      lead: "Mauna Kea is a single stop by air, easy on foot but demanding at 13,796 ft.",
+      stops: [
+        ["Start", "Oklahoma City", "", "No nonstop to Hawaii; connect through a hub"],
+        ["1", "Hilo or Kona airport", "Full-day travel", "Pick up a rental car"],
+        ["2", "Mauna Kea Visitor Information Station", "About 1 hr by road", "Stop around 9,200 ft to acclimatize before going higher"],
+        ["3", "Mauna Kea summit, HI (35)", "About 8 mi of steep road", "Four-wheel drive is typically recommended"]
+      ],
+      foot: "Check your rental contract and current access rules, since some agreements and conditions restrict the summit road. Symptoms of altitude sickness are headache, nausea, and dizziness; descend if they worsen. Gear: warm layers, hat, gloves, sunscreen, sunglasses, and plenty of water."
+    },
+    {
+      name: "Southwest and Southern Rockies loop", avg: "38.5", n: 6, trip: "Drive, about 3,200 mi, 14 to 17 days", months: "Jul to Sep for the high peaks",
+      lead: "Six peaks, all of them real hikes. Many people split this into a Rockies trip and a desert trip.",
+      stops: [
+        ["Start", "Oklahoma City", "", "Loop starts and ends here"],
+        ["1", "Black Mesa, OK (31)", "430 mi, 7 hr", "About 8.5 mi round trip; hot and exposed in summer"],
+        ["2", "Wheeler Peak, NM (40)", "240 mi, 5 hr", "About 8 mi round trip above 13,000 ft"],
+        ["3", "Mount Elbert, CO (41)", "270 mi, 5.5 hr", "About 9 mi round trip; Colorado's highest peak"],
+        ["4", "Kings Peak, UT (42)", "390 mi, 7 hr", "About 28 to 30 mi round trip, usually an overnight"],
+        ["5", "Humphreys Peak, AZ (39)", "590 mi, 9.5 hr", "About 10 to 11 mi round trip from Flagstaff"],
+        ["6", "Guadalupe Peak, TX (38)", "650 mi, 10 hr", "About 8.5 mi round trip; windy with no water on the trail"],
+        ["Finish", "Oklahoma City", "620 mi, 9.5 hr", "Via Lubbock"]
+      ],
+      foot: "Suggested split: Trip A covers Black Mesa, Wheeler, Elbert, and Kings in summer; Trip B covers Humphreys and Guadalupe, which also work well in spring or fall. Start hikes early to be off the summits before afternoon thunderstorms, and plan for altitude with a rest day. Gear: the Tier 3 kit, with camping gear for Kings Peak."
+    },
+    {
+      name: "Sierra Nevada and Pacific Northwest", avg: "45.8", n: 4, trip: "Drive, about 4,300 mi, 14 to 18 days", months: "Jul to Sep",
+      lead: "Four demanding peaks in one long western loop: Whitney and Boundary, then Hood and Rainier.",
+      stops: [
+        ["Start", "Oklahoma City", "", "Head west via Albuquerque, Flagstaff, and Las Vegas"],
+        ["1", "Mount Whitney, CA (44)", "1,335 mi, 20 hr to Lone Pine", "About 22 mi round trip; permit required; pack out human waste"],
+        ["2", "Boundary Peak, NV (43)", "115 mi, 2.5 hr", "About 5 to 9 mi round trip depending on route; steep and loose"],
+        ["3", "Mount Hood, OR (47)", "700 mi, 11.5 hr", "Via Reno and Bend; glaciated climb with an alpine start; needs mountaineering gear or a guide"],
+        ["4", "Mount Rainier, WA (49)", "210 mi, 4 hr", "Glaciated climb, usually 2 days with a high camp; permits and a guide strongly advised"],
+        ["Finish", "Oklahoma City", "1,950 mi, 29 hr", "Via Boise, Salt Lake City, and Denver; split it over 3 days"]
+      ],
+      foot: "From Humphreys Peak in the Southwest circuit, Lone Pine is only about 465 mi (7.5 hr) away, so combining the two shortens the drive. Hood often climbs best earlier in the season. Gear: the Tier 3 kit for the Sierra and Great Basin, and the full Tier 4 glacier kit for the Cascades."
+    },
+    {
+      name: "Northern Rockies", avg: "46.3", n: 3, trip: "Drive, about 3,400 mi, 12 to 14 days", months: "Jul to Sep",
+      lead: "Three remote, serious peaks: a scramble, an exposed climb, and a glaciated route.",
+      stops: [
+        ["Start", "Oklahoma City", "", "Head northwest via Denver, Cheyenne, and Pocatello"],
+        ["1", "Borah Peak, ID (45)", "1,450 mi, 22 hr to Mackay", "Steep Class 3 scramble with rockfall risk; helmet advised"],
+        ["2", "Granite Peak, MT (46)", "370 mi, 7 hr", "Exposed climbing and a long approach; many parties rope up; multi-day"],
+        ["3", "Gannett Peak, WY (48)", "380 mi, 6.5 hr to Pinedale", "Remote and glaciated; multi-day with camping and glacier gear"],
+        ["Finish", "Oklahoma City", "1,200 mi, 18 hr", "Via Rock Springs, Cheyenne, and Denver"]
+      ],
+      foot: "High roads such as the Beartooth Highway close for the winter, so go in July through September. Hire a guide if you lack rope and glacier experience. Gear: the full Tier 4 kit, camping gear, and bear spray."
+    },
+    {
+      name: "Alaska", avg: "50.0", n: 1, trip: "Fly, about 3 weeks or more", months: "Mid-May to early July",
+      lead: "Denali is the hardest peak on the list and a standalone expedition. Plan it a year ahead.",
+      stops: [
+        ["Start", "Oklahoma City", "", "No nonstop to Anchorage; connect through a hub"],
+        ["1", "Anchorage airport", "Full-day travel", "Buy food and fuel here"],
+        ["2", "Talkeetna", "115 mi, 2.5 hr", "Base for the ski-plane flight to the glacier"],
+        ["3", "Denali, AK (50)", "Ski-plane flight, then 2 to 3 weeks on the mountain", "Needs National Park Service registration well in advance, plus a guide service or an experienced team"]
+      ],
+      foot: "Train on glaciated peaks such as Rainier and Hood first, and use the Tier 4 and Denali gear lists."
+    }
+  ];
+
+  var GEAR = {
+    essentials: ["Navigation: map, compass, and a phone or GPS with offline maps downloaded", "Light: headlamp plus spare batteries", "Sun protection: sunglasses, SPF 30+ sunscreen, lip balm, brimmed hat", "First aid: kit sized to your group", "Knife or multi-tool", "Fire: lighter, waterproof matches, and a firestarter", "Shelter: emergency bivy or space blanket", "Extra food: at least a day beyond what the trip needs", "Extra water, plus a filter or purification tablets", "Extra clothes: insulating layer and rain shell"],
+    carry: ["Daypack, 20 to 35 L, with a hip belt and a rain cover or liner", "Trail runners or hiking boots, broken in before the trip", "Two pairs of wool or synthetic socks (never cotton), plus a spare pair in the pack", "Trekking poles for any peak with sustained climbing or descending", "Phone with a power bank, a whistle, ID, and cash for fees"],
+    firstaid: ["Adhesive bandages, blister dressings or moleskin, and athletic tape", "Gauze pads, an elastic bandage, and antiseptic wipes", "Tweezers (ticks, splinters) and small scissors", "Pain reliever and an antihistamine, dosed per the label or your doctor", "Personal medications, plus a spare day's supply"],
+    clothing: [
+      ["Base", "Synthetic or merino shirt; shorts or hiking pants", "Wicks sweat; long sleeves also block sun"],
+      ["Mid", "Fleece or light synthetic jacket", "Worn while moving in cool weather"],
+      ["Insulation", "Puffy jacket (down or synthetic)", "Carry above treeline and above 10,000 ft"],
+      ["Shell", "Waterproof, breathable rain jacket; rain pants for Tiers 3 and 4", "Doubles as a wind layer"],
+      ["Hands and head", "Sun hat, warm beanie, light gloves", "Add mittens and a balaclava for glaciated peaks"],
+      ["Socks and gaiters", "Extra socks; gaiters for snow, scree, or mud", "Keep a dry pair for the walk out"]
+    ],
+    food: ["Plan on about 0.5 L of water per hour of moderate hiking, more in heat or at altitude", "Long or exposed day hikes: carry 3 L or more in summer, such as on Black Mesa and Guadalupe Peak", "Eat small amounts every hour on long days, mixing carbs, salty snacks, and some protein", "Electrolyte tablets or powder for hot or high-effort days", "A real summit lunch, plus a day of food you do not plan to eat", "Springs and lakes may be dry or far apart, so check recent trip reports"],
+    tier12: ["Bugs and ticks: repellent, and a tick check after any eastern or midwestern peak", "Sneakers are fine for most drive-ups; wear real trail shoes for the Tier 2 hikes", "Charles Mound (IL) and Jerimoth Hill (RI) cross private land with limited access, so confirm the current rules", "Mount Washington (NH): bring a windproof shell, insulation, hat, and gloves even if you drive", "Black Elk Peak (SD) and Mount Rogers (VA): trekking poles, a rain shell, and 2 L of water", "Black Mesa (OK): add a wide-brim hat, extra water, and an early start", "Mauna Kea (HI): warm layers and sunscreen, and know the signs of altitude sickness"],
+    tier3: ["Hiking boots or sturdy trail shoes with good traction, and trekking poles", "Pack of 25 to 35 L with room for insulation and rain gear", "Headlamp with fresh batteries for pre-dawn starts", "Rain jacket and a puffy, even on a clear forecast", "Map or GPS track of the route, plus an offline backup", "Altitude plan for the 12,000+ ft peaks: arrive a day early, drink water, and descend if symptoms worsen", "Lightning plan on exposed peaks: be below treeline by early afternoon"],
+    tier3table: [
+      ["Mount Marcy, NY", "15 mi", "Mud, bugs, and a long day; headlamp for the finish"],
+      ["Katahdin, ME", "10 mi", "Parking reservations, steep rock scrambling, wind on the ridge"],
+      ["Guadalupe Peak, TX", "8.5 mi", "Wind, and no water on the trail"],
+      ["Humphreys Peak, AZ", "10 to 11 mi", "Lightning risk above treeline; start early"],
+      ["Wheeler Peak, NM", "8 mi", "Altitude over 13,000 ft; afternoon storms"],
+      ["Mount Elbert, CO", "9 mi", "Altitude; summer afternoon thunderstorms"],
+      ["Kings Peak, UT", "28 to 30 mi", "Usually an overnight; add camping gear"],
+      ["Boundary Peak, NV", "5 to 9 mi by route", "Steep loose scree; poles and gaiters help"],
+      ["Mount Whitney, CA", "22 mi", "Permit required; pack out human waste; long day or overnight"]
+    ],
+    tier4table: [
+      ["Borah Peak, ID", "Class 3 scramble with rockfall risk", "Helmet, gloves, sturdy boots"],
+      ["Granite Peak, MT", "Exposed climbing; long approach", "Helmet, harness, rope and slings, sturdy boots"],
+      ["Mount Hood, OR", "Glaciated; early alpine start", "Helmet, ice axe, crampons, mountaineering boots, harness, rope"],
+      ["Gannett Peak, WY", "Remote; glacier travel; multi-day", "Helmet, ice axe, crampons, rope, crevasse rescue kit, camping gear, bear spray"],
+      ["Mount Rainier, WA", "Heavily glaciated; usually 2 days with a high camp", "Full glacier kit; permits and a guide strongly advised"]
+    ],
+    glacier: ["Rigid or semi-rigid mountaineering boots that take crampons", "Ice axe sized to your height, and 12-point crampons", "Climbing helmet, harness, locking carabiners, prusik cords, and a pulley", "Insulated parka, shell jacket and pants, warm gloves and mittens, balaclava", "Glacier glasses, goggles, and high-SPF sunscreen for snow glare", "Avalanche beacon, shovel, and probe where slopes demand it", "Satellite communicator or radio where there is no phone coverage"],
+    denali: ["Double or insulated expedition boots rated for extreme cold, plus overboots", "Sleeping bag rated to about -20°F to -40°F, and two sleeping pads", "Expedition parka, down pants, and layered mittens", "Four-season tent, stove, fuel, and about three weeks of food", "Sled and harness for hauling gear, plus snowshoes or skis", "Crevasse rescue kit, snow pickets, ice screws, and a rope team", "Satellite communicator or radio, since there is no phone coverage", "National Park Service registration and fees, arranged well before the trip, and a flight in from Talkeetna"],
+    camp: ["Shelter: tent or tarp, stakes, and a groundsheet", "Sleep system: a bag rated at least 10°F below the expected low, and a pad with an R-value of 3 or higher", "Kitchen: stove, fuel, pot, spoon, lighter, and a mug", "Water: filter or purifier, plus a collapsible container for camp", "Food storage: bear canister or hang kit where required, and bear spray in grizzly country", "Hygiene: trowel, toilet paper in a bag, hand sanitizer, and trash bags", "Extras: camp shoes, pack liner, and repair tape"],
+    seasons: [
+      ["Summer", "Extra water, sun layers, rain shell, bug repellent", "Afternoon thunderstorms, heat, crowds"],
+      ["Spring and fall", "Gaiters, microspikes, warm hat and gloves", "Early snow, mud, short daylight"],
+      ["Winter", "Insulated boots, crampons or microspikes, snowshoes, goggles, extra insulation", "Ice, whiteouts, avalanche terrain, short days"]
+    ],
+    pretrip: ["Check the forecast for the summit elevation, not just the trailhead", "Confirm permits, reservations, and road or trail closures", "Share your route and return time with someone you trust", "Download offline maps and charge your phone and power bank", "Pack the Ten Essentials and the add-ons for your tier", "Set a turnaround time and stick to it", "Carry food and water beyond the plan, plus an emergency layer", "For Tier 4 and Denali, confirm your team's skills, rope setup, and rescue plan"]
+  };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; });
+  }
+  function fmt(n) { return n.toLocaleString("en-US"); }
+
+  /* ---- ridge chart ---- */
+  function drawRidge() {
+    var svg = document.getElementById("ridge");
+    var max = 20310, h = 112, base = 116, out = "";
+    PEAKS.forEach(function (p, i) {
+      var bh = cppCore
+        ? cppCore.elevation_height(p.elev, max, h)
+        : Math.max(2, Math.round(p.elev / max * h));
+      out += "<rect class=\"b" + p.tier + "\" x=\"" + (i * 20 + 2) + "\" y=\"" + (base - bh) + "\" width=\"16\" height=\"" + bh + "\"><title>" + esc(p.rank + ". " + p.name + ", " + fmt(p.elev) + " ft") + "</title></rect>";
+    });
+    out += "<line class=\"base\" x1=\"0\" y1=\"" + (base + 0.5) + "\" x2=\"1000\" y2=\"" + (base + 0.5) + "\"/>";
+    svg.innerHTML = out;
+  }
+  drawRidge();
+
+  /* ---- peaks ---- */
+  var state = { tier: "all", q: "", sort: "rank" };
+  var list = document.getElementById("peaklist");
+  var countEl = document.getElementById("count");
+
+  function renderPeaks() {
+    var q = state.q.trim().toLowerCase();
+    var rows = PEAKS.filter(function (p) {
+      if (state.tier !== "all" && String(p.tier) !== state.tier) return false;
+      if (q && (p.name + " " + p.state).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+    rows.sort(function (a, b) {
+      if (state.sort === "elev-desc") return b.elev - a.elev;
+      if (state.sort === "elev-asc") return a.elev - b.elev;
+      if (state.sort === "state") return a.state.localeCompare(b.state);
+      return a.rank - b.rank;
+    });
+    countEl.textContent = rows.length + " of 50 peaks";
+    if (!rows.length) { list.innerHTML = "<li class=\"empty\">No peaks match that search. Clear it or pick another tier.</li>"; return; }
+    list.innerHTML = rows.map(function (p) {
+      var barWidth = cppCore ? cppCore.progress_width(p.rank) : Math.max(2, p.rank * 2);
+      return "<li class=\"peak\">" +
+        "<span class=\"rank\">" + p.rank + "</span>" +
+        "<div class=\"pname\"><b>" + esc(p.name) + "</b><span class=\"st\">" + esc(p.state) + "</span></div>" +
+        "<span class=\"elev\">" + fmt(p.elev) + " ft</span>" +
+        "<div class=\"meta\"><span class=\"tier\"><i class=\"sw t" + p.tier + "\"></i>" + TIERS[p.tier] + "</span><span>Circuit " + p.circuit + "</span><span>" + esc(p.note) + "</span></div>" +
+        "<div class=\"bar\" aria-hidden=\"true\"><span class=\"t" + p.tier + "\" style=\"width:" + barWidth + "%\"></span></div>" +
+        "</li>";
+    }).join("");
+  }
+  document.getElementById("q").addEventListener("input", function (e) { state.q = e.target.value; renderPeaks(); });
+  document.getElementById("sort").addEventListener("change", function (e) { state.sort = e.target.value; renderPeaks(); });
+  document.getElementById("tierchips").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-tier]");
+    if (!b) return;
+    state.tier = b.getAttribute("data-tier");
+    Array.prototype.forEach.call(this.querySelectorAll(".chip"), function (c) { c.setAttribute("aria-pressed", c === b ? "true" : "false"); });
+    renderPeaks();
+  });
+  renderPeaks();
+
+  if (window.WebAssembly && window.fetch) {
+    fetch("cpp/planner.wasm")
+      .then(function (response) {
+        if (!response.ok) throw new Error("Unable to load C++ WebAssembly module");
+        return response.arrayBuffer();
+      })
+      .then(function (bytes) { return WebAssembly.instantiate(bytes, {}); })
+      .then(function (module) {
+        cppCore = module.instance.exports;
+        if (cppCore.wasm_status() !== 1) throw new Error("C++ WebAssembly module did not initialize");
+        PEAKS.forEach(function (p) { p.tier = cppCore.peak_tier(p.rank); });
+        document.getElementById("cpp-status").textContent = "C++ ✓";
+        drawRidge();
+        renderPeaks();
+      })
+      .catch(function () {
+        document.getElementById("cpp-status").textContent = "C++";
+      });
+  }
+
+  /* ---- circuits ---- */
+  document.getElementById("circuitlist").innerHTML = CIRCUITS.map(function (c, i) {
+    var rows = c.stops.map(function (s) {
+      return "<tr><td class=\"stop\">" + esc(s[0]) + "</td><td>" + esc(s[1]) + "</td><td class=\"leg\">" + esc(s[2] || "") + "</td><td>" + esc(s[3]) + "</td></tr>";
+    }).join("");
+    return "<article class=\"circuit\"><header>" +
+      "<div class=\"ctitle\"><span class=\"cnum\">" + String(i + 1).padStart(2, "0") + "</span><h3>" + esc(c.name) + "</h3></div>" +
+      "<p>" + esc(c.lead) + "</p>" +
+      "<div class=\"facts\"><span><b>" + c.n + "</b> peak" + (c.n > 1 ? "s" : "") + "</span><span>Avg. difficulty rank <b class=\"mono\">" + c.avg + "</b></span><span>" + esc(c.trip) + "</span><span>Best: " + esc(c.months) + "</span></div>" +
+      "</header>" +
+      "<div class=\"tablewrap\"><table><thead><tr><th>Stop</th><th>Place</th><th>Leg (approx.)</th><th>Notes</th></tr></thead><tbody>" + rows + "</tbody></table></div>" +
+      "<p class=\"foot\">" + esc(c.foot) + "</p></article>";
+  }).join("");
+
+  /* ---- gear ---- */
+  var STORE = "hp-gear-checks-v1";
+  var checks = {};
+  try { checks = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch (e) { checks = {}; }
+  function saveChecks() { try { localStorage.setItem(STORE, JSON.stringify(checks)); } catch (e) { /* storage unavailable */ } }
+
+  function checkList(group, items) {
+    return "<ul class=\"checks\" data-group=\"" + group + "\">" + items.map(function (t, i) {
+      var id = group + "-" + i;
+      return "<li><label for=\"" + id + "\"><input type=\"checkbox\" id=\"" + id + "\" data-key=\"" + id + "\"" + (checks[id] ? " checked" : "") + "><span>" + esc(t) + "</span></label></li>";
+    }).join("") + "</ul><button type=\"button\" class=\"reset\" data-reset=\"" + group + "\">Clear ticks</button>";
+  }
+  function bullets(items) { return "<ul class=\"plain\">" + items.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>"; }
+  function table(head, rows) {
+    return "<div class=\"tablewrap\"><table><thead><tr>" + head.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr>" + r.map(function (c, i) { return "<td" + (i === 0 ? " style=\"white-space:nowrap\"" : "") + ">" + esc(c) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
+  }
+  function block(title, tag, inner) {
+    return "<div class=\"card\"><div><span class=\"tag\">" + esc(tag) + "</span><h3>" + esc(title) + "</h3></div>" + inner + "</div>";
+  }
+
+  document.getElementById("gearbody").innerHTML =
+    "<div class=\"cols\">" +
+      block("The Ten Essentials", "Every peak", checkList("ess", GEAR.essentials)) +
+      "<div class=\"gear-block\">" +
+        block("Carry system and footwear", "Every peak", bullets(GEAR.carry)) +
+        block("First aid kit", "Every peak", checkList("aid", GEAR.firstaid)) +
+      "</div>" +
+    "</div>" +
+    block("Clothing system", "Layers", table(["Layer", "What to bring", "Notes"], GEAR.clothing)) +
+    block("Food and water", "Fuel", bullets(GEAR.food)) +
+    "<div class=\"cols\">" +
+      block("Tier 1 and 2 add-ons", "Drive-ups, walks, short hikes", bullets(GEAR.tier12)) +
+      block("Tier 3 add-ons", "Strenuous day hikes", bullets(GEAR.tier3)) +
+    "</div>" +
+    block("Tier 3 peaks at a glance", "Distances approximate", table(["Peak", "Round trip", "Plan around"], GEAR.tier3table)) +
+    block("Tier 4 peaks", "Technical and glaciated", table(["Peak", "Terrain", "Gear beyond the core kit"], GEAR.tier4table)) +
+    "<div class=\"cols\">" +
+      block("Glacier and snow kit", "Tier 4", bullets(GEAR.glacier)) +
+      block("Denali and expedition gear", "Tier 4+", bullets(GEAR.denali)) +
+    "</div>" +
+    block("Overnight and backcountry camping", "Kings, Granite, Gannett, overnight Whitney", bullets(GEAR.camp)) +
+    block("Seasonal adjustments", "Season changes the kit", table(["Season", "Add to the pack", "Watch for"], GEAR.seasons) +
+      bullets(["Many summit roads close in winter, including those on Mount Washington, Clingmans Dome, and Mount Greylock, so check with the managing agency before you drive", "Winter ascents of Mount Washington, Katahdin, Marcy, and the Rocky Mountain peaks need winter mountaineering skills and a plan for turning back", "Carry an avalanche beacon, shovel, and probe, and know how to use them, in any steep snow terrain"])) +
+    block("Before you go", "Night-before checklist", checkList("pre", GEAR.pretrip));
+
+  document.getElementById("gearbody").addEventListener("change", function (e) {
+    var k = e.target.getAttribute("data-key");
+    if (!k) return;
+    if (e.target.checked) checks[k] = 1; else delete checks[k];
+    saveChecks();
+  });
+  document.getElementById("gearbody").addEventListener("click", function (e) {
+    var g = e.target.getAttribute("data-reset");
+    if (!g) return;
+    Array.prototype.forEach.call(document.querySelectorAll("input[data-key^=\"" + g + "-\"]"), function (i) { i.checked = false; delete checks[i.getAttribute("data-key")]; });
+    saveChecks();
+  });
+
+  /* ---- tabs, routed on the hash ---- */
+  var TABS = ["peaks", "circuits", "gear"];
+  function showTab() {
+    var name = location.hash.replace("#", "");
+    if (TABS.indexOf(name) === -1) name = "peaks";
+    TABS.forEach(function (t) { document.getElementById(t).hidden = t !== name; });
+    Array.prototype.forEach.call(document.querySelectorAll("nav.tabs a"), function (a) {
+      if (a.getAttribute("data-tab") === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+  }
+  window.addEventListener("hashchange", function () { showTab(); window.scrollTo(0, 0); });
+  showTab();
+})();
+</script>
+
+</body></html>
